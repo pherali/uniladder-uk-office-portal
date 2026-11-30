@@ -67,8 +67,8 @@ export async function buildManagerReport(admin, managerId, monthValue) {
       .from('time_entries')
       .select('employee_id, hours_worked')
       .in('employee_id', employeeIds)
-      .gte('date', start)
-      .lt('date', endExclusive)
+      .gte('payroll_month', start)
+      .lt('payroll_month', endExclusive)
     if (error) throw error
     entries = data || []
   }
