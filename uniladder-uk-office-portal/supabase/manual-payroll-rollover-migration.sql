@@ -17,6 +17,16 @@ alter table public.time_entries
 create index if not exists time_entries_payroll_month_idx
   on public.time_entries (payroll_month, employee_id);
 
+create schema if not exists payroll_private;
+revoke all on schema payroll_private from public, anon, authenticated;
+create table if not exists payroll_private.cutoffs (
+  manager_id uuid not null references auth.users(id) on delete cascade,
+  work_month date not null,
+  cutoff_date date not null,
+  primary key (manager_id, work_month)
+);
+alter table payroll_private.cutoffs enable row level security;
+
 create or replace function public.assign_time_entry_payroll_month()
 returns trigger
 language plpgsql security definer set search_path = ''
@@ -26,10 +36,15 @@ declare
   v_work_month date;
 begin
   v_work_month := date_trunc('month', new.date)::date;
-  select mp.payroll_advance_from into v_rollover
+  if tg_op = 'UPDATE' then
+    if new.date = old.date and new.employee_id = old.employee_id then
+      return new;
+    end if;
+  end if;
+  select c.cutoff_date into v_rollover
   from public.employees e
-  join public.manager_profiles mp on mp.id = e.manager_id
-  where e.id = new.employee_id;
+  join payroll_private.cutoffs c on c.manager_id = e.manager_id
+  where e.id = new.employee_id and c.work_month = v_work_month;
 
   if v_rollover is not null
      and new.date >= v_rollover
@@ -42,6 +57,8 @@ begin
   return new;
 end;
 $$;
+
+revoke all on function public.assign_time_entry_payroll_month() from public, anon, authenticated;
 
 drop trigger if exists set_time_entry_payroll_month on public.time_entries;
 create trigger set_time_entry_payroll_month
@@ -67,6 +84,8 @@ begin
     raise exception 'Payroll has already rolled over this month';
   end if;
 
+  insert into payroll_private.cutoffs (manager_id, work_month, cutoff_date)
+  values (v_manager, date_trunc('month', v_today)::date, v_today);
   update public.manager_profiles set payroll_advance_from = v_today where id = v_manager;
   update public.time_entries t
      set payroll_month = v_next_month
