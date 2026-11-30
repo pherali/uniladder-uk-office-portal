@@ -13,8 +13,6 @@ export default function DashboardPage() {
   const { user, session } = useAuth()
   const navigate = useNavigate()
   const [month, setMonth] = useState(currentMonthValue())
-  const [rolloverFrom, setRolloverFrom] = useState(null)
-  const [advancing, setAdvancing] = useState(false)
   const [employees, setEmployees] = useState([])
   const [entries, setEntries] = useState([])
   const [loading, setLoading] = useState(true)
@@ -31,7 +29,7 @@ export default function DashboardPage() {
     setError('')
     const { start, endExclusive } = monthBounds(month)
 
-    const [employeeResult, entryResult, profileResult] = await Promise.all([
+    const [employeeResult, entryResult] = await Promise.all([
       supabase.from('employees').select('*').order('name'),
       supabase
         .from('time_entries')
@@ -39,9 +37,7 @@ export default function DashboardPage() {
         .gte('payroll_month', start)
         .lt('payroll_month', endExclusive)
         .order('date', { ascending: false }),
-      supabase.from('manager_profiles').select('payroll_advance_from').eq('id', user.id).single(),
     ])
-    if (!profileResult.error) setRolloverFrom(profileResult.data?.payroll_advance_from || null)
 
     if (employeeResult.error || entryResult.error) {
       setError(employeeResult.error?.message || entryResult.error?.message || 'Unable to load dashboard.')
@@ -50,7 +46,7 @@ export default function DashboardPage() {
       setEntries(entryResult.data || [])
     }
     setLoading(false)
-  }, [month, user.id])
+  }, [month])
 
   useEffect(() => {
     loadData()
@@ -132,20 +128,6 @@ export default function DashboardPage() {
     setSubmitting(false)
   }
 
-  const startNextPayrollMonth = async () => {
-    if (!window.confirm('Close the current payroll month from today? All shifts worked today and after will count towards next month. This cannot be undone from the portal.')) return
-    setAdvancing(true)
-    setError('')
-    const { data, error: advanceError } = await supabase.rpc('advance_payroll_month')
-    if (advanceError) setError(advanceError.message)
-    else {
-      setMonth(String(data).slice(0, 7))
-      setRolloverFrom(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()))
-      setToast('Next payroll month started. Earlier worked dates are unchanged.')
-    }
-    setAdvancing(false)
-  }
-
   const sendReport = async () => {
     setSendingReport(true)
     setError('')
@@ -180,10 +162,6 @@ export default function DashboardPage() {
           <label className="month-picker">Payroll month
             <input type="month" value={month} onChange={(event) => setMonth(event.target.value)} />
           </label>
-          <button className="button secondary" type="button" onClick={startNextPayrollMonth}
-            disabled={advancing || Boolean(rolloverFrom && rolloverFrom.slice(0, 7) === currentMonthValue())}>
-            {advancing ? 'Rolling over…' : 'Start next payroll month'}
-          </button>
           <button className="button secondary" type="button" onClick={sendReport} disabled={sendingReport || !employees.length}>
             <Mail size={17} /> {sendingReport ? 'Sending…' : 'Send report now'}
           </button>
@@ -194,7 +172,6 @@ export default function DashboardPage() {
       </div>
 
       {error && <div className="notice error">{error}</div>}
-      {rolloverFrom?.slice(0, 7) === currentMonthValue() && <div className="notice">Payroll rolled over from {formatDate(rolloverFrom)}. Shifts worked on or after that date count towards {formatMonth(new Date(Date.UTC(Number(rolloverFrom.slice(0, 4)), Number(rolloverFrom.slice(5, 7)), 1)).toISOString().slice(0, 7))}.</div>}
       {toast && <div className="toast" role="status">{toast}</div>}
 
       <section className="metrics-grid" aria-label="Monthly summary">
