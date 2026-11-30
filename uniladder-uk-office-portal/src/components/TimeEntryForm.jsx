@@ -122,7 +122,7 @@ export default function TimeEntryForm({
       )}
 
       <p className="form-hint">
-        Hours are calculated automatically from the clock-in and clock-out
+        Payroll month is assigned automatically using the office’s current cutoff. The actual date worked remains unchanged. Hours are calculated automatically from the clock-in and clock-out
         times. If the clock-out time is earlier, the shift is treated as ending
         the following day.
       </p>

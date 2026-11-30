@@ -17,7 +17,7 @@ export default function HistoryPage() {
     const { start, endExclusive } = monthBounds(month)
     const [employeeResult, entryResult] = await Promise.all([
       supabase.from('employees').select('*').order('name'),
-      supabase.from('time_entries').select('*').gte('date', start).lt('date', endExclusive),
+      supabase.from('time_entries').select('*').gte('payroll_month', start).lt('payroll_month', endExclusive),
     ])
     if (employeeResult.error || entryResult.error) setError(employeeResult.error?.message || entryResult.error?.message)
     else {
@@ -48,7 +48,7 @@ export default function HistoryPage() {
         </div>
         <label className="month-picker">
           <CalendarRange size={17} />
-          <input type="month" value={month} max={currentMonthValue()} onChange={(event) => setMonth(event.target.value)} />
+          <input type="month" value={month} onChange={(event) => setMonth(event.target.value)} />
         </label>
       </div>
 
