@@ -140,6 +140,7 @@ export default function DashboardPage() {
     if (advanceError) setError(advanceError.message)
     else {
       setMonth(String(data).slice(0, 7))
+      setRolloverFrom(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()))
       setToast('Next payroll month started. Earlier worked dates are unchanged.')
     }
     setAdvancing(false)
