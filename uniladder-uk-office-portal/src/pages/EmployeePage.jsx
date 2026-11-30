@@ -11,7 +11,7 @@ import { supabase } from '../lib/supabase'
 export default function EmployeePage() {
   const { employeeId } = useParams()
   const navigate = useNavigate()
-  const month = currentMonthValue()
+  const [month, setMonth] = useState(currentMonthValue())
   const [employee, setEmployee] = useState(null)
   const [entries, setEntries] = useState([])
   const [loading, setLoading] = useState(true)
@@ -42,8 +42,8 @@ export default function EmployeePage() {
         .from('time_entries')
         .select('*')
         .eq('employee_id', employeeId)
-        .gte('date', start)
-        .lt('date', endExclusive)
+        .gte('payroll_month', start)
+        .lt('payroll_month', endExclusive)
         .order('date', { ascending: false })
         .order('created_at', { ascending: false }),
       supabase.from('active_shifts').select('*').eq('employee_id', employeeId).maybeSingle(),
@@ -330,9 +330,12 @@ export default function EmployeePage() {
         <div>
           <p className="eyebrow">Employee detail</p>
           <h1>{employee.name}</h1>
-          <p>{formatMonth(month)} hours and pay summary.</p>
+          <p>{formatMonth(month)} payroll hours and pay summary.</p>
         </div>
         <div className="heading-actions">
+          <label className="month-picker">Payroll month
+            <input type="month" value={month} onChange={(event) => setMonth(event.target.value)} />
+          </label>
           <button className="button secondary" type="button" onClick={() => setModal('edit')}><Pencil size={16} /> Edit</button>
           <button className="button primary" type="button" onClick={() => setModal('entry')}><Plus size={17} /> Log hours</button>
         </div>
@@ -434,11 +437,11 @@ export default function EmployeePage() {
 
       <section className="employee-summary-grid">
         <article className="hero-metric">
-          <span><Clock3 size={20} /> Hours this month</span>
+          <span><Clock3 size={20} /> Hours this period</span>
           <strong>{formatHours(totals.hours)}</strong>
         </article>
         <article className="hero-metric">
-          <span><Banknote size={20} /> Earned this month</span>
+          <span><Banknote size={20} /> Earned this period</span>
           <strong>{formatCurrency(totals.pay)}</strong>
         </article>
         <article className="employee-rate-card">
@@ -450,13 +453,13 @@ export default function EmployeePage() {
 
       <section className="content-card">
         <div className="section-heading">
-          <div><h2>Time entries</h2><p>Daily hours logged during {formatMonth(month)}.</p></div>
+          <div><h2>Time entries</h2><p>Shifts allocated to the {formatMonth(month)} payroll period (actual worked dates shown).</p></div>
         </div>
 
         {!dailyRows.length ? (
           <EmptyState
             icon={Clock3}
-            title="No hours logged this month"
+            title="No hours logged this period"
             description="Add the first shift to begin calculating this employee’s pay."
             action={<button className="button primary" onClick={() => setModal('entry')}><Plus size={17} /> Log hours</button>}
           />
