@@ -12,6 +12,7 @@ export default function EmployeePage() {
   const { employeeId } = useParams()
   const navigate = useNavigate()
   const [month, setMonth] = useState(currentMonthValue())
+  const [advancing, setAdvancing] = useState(false)
   const [employee, setEmployee] = useState(null)
   const [entries, setEntries] = useState([])
   const [loading, setLoading] = useState(true)
@@ -305,6 +306,23 @@ export default function EmployeePage() {
     setSubmitting(false)
   }
 
+  const londonMonth = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit' }).formatToParts(new Date()).filter(part => part.type === 'year' || part.type === 'month').sort((a, b) => a.type === 'year' ? -1 : 1).map(part => part.value).join('-')
+  const alreadyAdvanced = employee?.payroll_advance_from?.slice(0, 7) === londonMonth
+
+  const startNextPayrollMonth = async () => {
+    if (!window.confirm('Start next payroll month for ' + employee.name + '? Only this employee’s shifts worked today and later this calendar month will move.')) return
+    setAdvancing(true)
+    setError('')
+    try {
+      const { data, error: advanceError } = await supabase.rpc('advance_employee_payroll_month', { p_employee_id: employeeId })
+      if (advanceError) setError(advanceError.message)
+      else {
+        setEmployee(previous => ({ ...previous, payroll_advance_from: new Date().toISOString().slice(0, 10) }))
+        setMonth(String(data).slice(0, 7))
+      }
+    } finally { setAdvancing(false) }
+  }
+
   const deleteEntry = async (entryId) => {
     if (!window.confirm('Delete this time entry? This cannot be undone.')) return
     const { error: deleteError } = await supabase.from('time_entries').delete().eq('id', entryId)
@@ -336,12 +354,14 @@ export default function EmployeePage() {
           <label className="month-picker">Payroll month
             <input type="month" value={month} onChange={(event) => setMonth(event.target.value)} />
           </label>
+          <button className="button secondary" type="button" onClick={startNextPayrollMonth} disabled={advancing || alreadyAdvanced}>{advancing ? 'Rolling over…' : alreadyAdvanced ? 'Next payroll month started' : 'Start next payroll month'}</button>
           <button className="button secondary" type="button" onClick={() => setModal('edit')}><Pencil size={16} /> Edit</button>
           <button className="button primary" type="button" onClick={() => setModal('entry')}><Plus size={17} /> Log hours</button>
         </div>
       </div>
 
       {error && <div className="notice error">{error}</div>}
+      {alreadyAdvanced && <div className="notice">{employee.name} has rolled over payroll from {formatDate(employee.payroll_advance_from)}. Other employees are unaffected.</div>}
 
       <section className="content-card">
         <div className="section-heading">
